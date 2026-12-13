@@ -3,7 +3,7 @@ const express = require('express');
 const multer = require('multer');
 const { db } = require('./db');
 const { itemPage } = require('./html');
-const { parseId, validateNewItem } = require('./validate');
+const { parseId, validateNewItem, validatePatch } = require('./validate');
 const { MAX_PHOTO_SIZE, detectImage, savePhoto, removePhoto } = require('./photos');
 const { invalidPhoto, itemNotFound, unsupportedType, methodNotAllowed } = require('./errors');
 
@@ -87,6 +87,24 @@ async function getItem(req, res) {
   res.json(toJson(row, req));
 }
 
+// PATCH /items/{id} — змінити назву та/або опис (JSON)
+async function updateItem(req, res) {
+  const id = parseId(req.params.id);
+  const data = validatePatch(req.body);
+  // COALESCE: якщо поле не передали (null), залишаємо старе значення
+  const row = await db.oneOrNone(
+    `UPDATE items
+     SET name = COALESCE($(name), name),
+         description = COALESCE($(description), description),
+         updated_at = now()
+     WHERE id = $(id)
+     RETURNING *`,
+    { id, ...data },
+  );
+  if (!row) throw itemNotFound(id);
+  res.json(toJson(row, req));
+}
+
 router.route('/')
   .get(listItems)
   .post(requireType('multipart/form-data', 'multipart/form-data'), upload.single('photo'), createItem)
@@ -94,6 +112,7 @@ router.route('/')
 
 router.route('/:id')
   .get(getItem)
-  .all(methodNotAllowed('GET', 'HEAD'));
+  .patch(requireType('application/json', 'application/json'), updateItem)
+  .all(methodNotAllowed('GET', 'HEAD', 'PATCH'));
 
 module.exports = { router, findItem, toJson };

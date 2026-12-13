@@ -3,6 +3,8 @@ const { badRequest } = require('./errors');
 
 const NAME_MAX = 100;
 const DESCRIPTION_MAX = 1000;
+// Поля, які формує лише сервер: клієнт не може їх змінити
+const READ_ONLY = ['id', 'photoUrl', 'createdAt', 'updatedAt'];
 
 // Ідентифікатор — додатне ціле число (так його генерує база)
 function parseId(value) {
@@ -41,4 +43,22 @@ function validateNewItem(body = {}) {
   };
 }
 
-module.exports = { parseId, validateNewItem };
+// Дані для зміни речі (application/json): name і/або description
+function validatePatch(body) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    throw badRequest('Тіло запиту має бути JSON-об\'єктом');
+  }
+  for (const key of Object.keys(body)) {
+    if (READ_ONLY.includes(key)) throw badRequest(`Поле '${key}' формує сервер, його не можна змінити`);
+    if (key !== 'name' && key !== 'description') throw badRequest(`Невідоме поле '${key}'`);
+  }
+  if (body.name === undefined && body.description === undefined) {
+    throw badRequest("Передайте хоча б одне з полів: 'name', 'description'");
+  }
+  return {
+    name: body.name === undefined ? null : checkName(body.name),
+    description: body.description === undefined ? null : checkDescription(body.description),
+  };
+}
+
+module.exports = { parseId, validateNewItem, validatePatch };
