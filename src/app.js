@@ -5,6 +5,7 @@ const express = require('express');
 const swaggerUi = require('swagger-ui-express');
 const YAML = require('yaml');
 const { router: items } = require('./items');
+const forms = require('./forms');
 const { ApiError, errorHandler } = require('./errors');
 
 // Специфікацію читаємо з openapi.yaml під час запуску, тому Swagger UI
@@ -20,6 +21,7 @@ function createApp({ photosDir }) {
   app.use(express.json());
 
   app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiDocument));
+  app.use('/', forms);
   app.use('/items', items);
 
   // Будь-який інший шлях: 404 у тому самому форматі помилки
