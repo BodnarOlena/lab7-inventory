@@ -21,13 +21,16 @@ services:
       DB_PORT: 5432
     # ${...} compose бере з файлу .env; ":?" дає зрозумілу помилку, якщо змінної немає
     command: >
-      node src/main.js
+      npx nodemon --inspect=0.0.0.0:9229 src/main.js
       --host ${HOST:?задайте HOST у .env}
       --port ${PORT:?задайте PORT у .env}
       --photos-dir ${PHOTOS_DIR:?задайте PHOTOS_DIR у .env}
     ports:
       - "${PORT}:${PORT}"
+      - "127.0.0.1:9229:9229"       # інспектор Node.js лише для цього комп'ютера
     volumes:
+      - .:/app                      # код з диска: nodemon бачить зміни без перезбирання образу
+      - /app/node_modules           # але node_modules беремо з образу, а не з диска
       - photos:${PHOTOS_DIR}        # фото переживають перезапуск контейнера
     depends_on:
       db:
