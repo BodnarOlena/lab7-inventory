@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+    # ${...} compose бере з файлу .env; ":?" дає зрозумілу помилку, якщо змінної немає
+    command: >
+      node src/main.js
+      --host ${HOST:?задайте HOST у .env}
+      --port ${PORT:?задайте PORT у .env}
+      --photos-dir ${PHOTOS_DIR:?задайте PHOTOS_DIR у .env}
+    ports:
+      - "${PORT}:${PORT}"
+    volumes:
+      - photos:${PHOTOS_DIR}        # фото переживають перезапуск контейнера
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  photos:
