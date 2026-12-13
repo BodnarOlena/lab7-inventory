@@ -1,0 +1,75 @@
+// Маршрути ресурсу /items (речі) і підресурсу /items/{id}/photo (фото речі).
+const express = require('express');
+const multer = require('multer');
+const { db } = require('./db');
+const { itemPage } = require('./html');
+const { validateNewItem } = require('./validate');
+const { MAX_PHOTO_SIZE, detectImage, savePhoto, removePhoto } = require('./photos');
+const { invalidPhoto, unsupportedType, methodNotAllowed } = require('./errors');
+
+const router = express.Router();
+
+// multer розбирає multipart/form-data; файл тримаємо в пам'яті (до 5 МБ),
+// щоб спершу перевірити, що це справді зображення, і лише тоді записати на диск
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_PHOTO_SIZE, files: 1 },
+});
+
+// Рядок таблиці -> JSON для клієнта. Посилання на фото будуємо з адреси запиту.
+function toJson(row, req) {
+  const base = `${req.protocol}://${req.get('host')}`;
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    photoUrl: row.photo_file ? `${base}/items/${row.id}/photo` : null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+// Перевірка формату тіла запиту за заголовком Content-Type
+const requireType = (type, label) => (req, res, next) => {
+  next(req.is(type) ? undefined : unsupportedType(label));
+};
+
+// POST /items — зареєструвати річ (форма реєстрації або Postman)
+async function createItem(req, res) {
+  const data = validateNewItem(req.body);
+  const dir = req.app.locals.photosDir;
+
+  // Фото необов'язкове: порожнє поле файлу у формі дає файл розміром 0
+  let photo = { file: null, type: null };
+  if (req.file && req.file.size > 0) {
+    const image = detectImage(req.file.buffer);
+    if (!image) throw invalidPhoto();
+    photo = { file: await savePhoto(dir, req.file.buffer, image), type: image.type };
+  }
+
+  let row;
+  try {
+    row = await db.one(
+      `INSERT INTO items (name, description, photo_file, photo_type)
+       VALUES ($(name), $(description), $(file), $(type))
+       RETURNING *`,
+      { ...data, ...photo },
+    );
+  } catch (err) {
+    await removePhoto(dir, photo.file); // запис у базу не вдався — файл не потрібен
+    throw err;
+  }
+
+  const item = toJson(row, req);
+  res.status(201).location(`/items/${row.id}`);
+  res.format({
+    json: () => res.json(item),
+    html: () => res.send(itemPage(`Річ №${row.id} зареєстровано`, item)),
+  });
+}
+
+router.route('/')
+  .post(requireType('multipart/form-data', 'multipart/form-data'), upload.single('photo'), createItem)
+  .all(methodNotAllowed('POST'));
+
+module.exports = { router, toJson };

@@ -4,6 +4,8 @@ const path = require('node:path');
 const express = require('express');
 const swaggerUi = require('swagger-ui-express');
 const YAML = require('yaml');
+const { router: items } = require('./items');
+const { ApiError, errorHandler } = require('./errors');
 
 // Специфікацію читаємо з openapi.yaml під час запуску, тому Swagger UI
 // показує той самий файл, що лежить у репозиторії (nodemon перезапускає сервер після його зміни)
@@ -14,14 +16,18 @@ function createApp({ photosDir }) {
   const app = express();
   app.locals.photosDir = photosDir; // директорія з аргументу --photos-dir
 
+  // JSON-тіла (зміна речі); інші формати розбираються на своїх маршрутах
   app.use(express.json());
 
   app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiDocument));
+  app.use('/items', items);
 
-  app.use((req, res) => {
-    res.status(404).json({ error: 'NOT_FOUND', message: `Шлях ${req.path} не існує` });
+  // Будь-який інший шлях: 404 у тому самому форматі помилки
+  app.use((req, res, next) => {
+    next(new ApiError(404, 'NOT_FOUND', `Шлях ${req.path} не існує`));
   });
 
+  app.use(errorHandler); // обробник помилок — завжди останній
   return app;
 }
 
