@@ -84,3 +84,73 @@ src/errors.js       єдиний формат помилок, 405 з Allow
 src/html.js         HTML-сторінки з результатом для форм
 test-files/         файли для запитів Postman
 ```
+
+## Таблиця API
+
+Базова адреса: `http://localhost:3000`. Ресурс — **річ** (`/items`), у неї є підресурс
+**фото** (`/items/{id}/photo`). Ідентифікатор `{id}` — додатне ціле число, його формує база.
+
+### Операції
+
+| # | Дія | Метод і шлях | Тіло запиту (Content-Type) | Успіх | Помилки |
+|---|---|---|---|---|---|
+| 1 | Форма реєстрації | `GET /register` | — | 200 `text/html` | 405 |
+| 2 | Зареєструвати річ | `POST /items` | `multipart/form-data`: `name`, `description`, `photo` | 201 + `Location`, `Item` | 400, 413, 415, 405 |
+| 3 | Перелік речей | `GET /items` | — | 200, масив `Item` | — |
+| 4 | Одна річ | `GET /items/{id}` | — | 200, `Item` | 400, 404, 405 |
+| 5 | Змінити назву / опис | `PATCH /items/{id}` | `application/json`: `name` та/або `description` | 200, `Item` | 400, 404, 415 |
+| 6 | Отримати фото | `GET /items/{id}/photo` | — | 200 `image/jpeg` / `png` / `gif` / `webp`, `Content-Disposition: inline` | 400, 404, 405 |
+| 7 | Завантажити / замінити фото | `PUT /items/{id}/photo` | `image/jpeg`, `image/png`, `image/gif`, `image/webp` (байти файлу) | 201 + `Location` (фото не було), 200 (замінено), `Item` | 400, 404, 413, 415 |
+| 8 | Видалити річ | `DELETE /items/{id}` | — | 204, без тіла | 400, 404 |
+| 9 | Форма пошуку | `GET /search` | — | 200 `text/html` | 405 |
+| 10 | Знайти річ за id | `POST /search` | `application/x-www-form-urlencoded`: `id`, `includePhoto` | 200 `text/html` (браузер) або JSON | 400, 404, 415, 405 |
+| — | Документація | `GET /docs` | — | 200 `text/html` (Swagger UI) | — |
+
+Операції 2 і 10 відповідають `text/html` клієнтам, які просять HTML (браузер після
+надсилання форми, `Accept: text/html`), і `application/json` усім іншим.
+Помилки так само: браузер бачить HTML-сторінку, інші клієнти — JSON.
+
+### Дані
+
+**Item** (відповідь, `application/json`):
+
+| Поле | Тип | Хто формує | Опис |
+|---|---|---|---|
+| `id` | integer | сервер | Ідентифікатор, 1, 2, 3… |
+| `name` | string, 1–100 символів | клієнт, **обов'язкове** | Назва |
+| `description` | string, до 1000 символів | клієнт, необов'язкове (за замовчуванням `""`) | Опис |
+| `photoUrl` | string (URL) або `null` | сервер | Посилання на `GET /items/{id}/photo`; `null`, якщо фото немає |
+| `createdAt` | string (date-time) | сервер | Час реєстрації |
+| `updatedAt` | string (date-time) | сервер | Час останньої зміни |
+
+**Поля запитів:**
+
+| Операція | Поле | Тип | Обов'язкове | Примітка |
+|---|---|---|---|---|
+| `POST /items` | `name` | text | так | 1–100 символів після обрізання пробілів |
+| | `description` | text | ні | до 1000 символів |
+| | `photo` | file | ні | JPEG, PNG, GIF, WebP до 5 МБ; тип визначається за вмістом файлу |
+| `PATCH /items/{id}` | `name` | string | хоча б одне з двох | не порожній рядок |
+| | `description` | string | | до 1000 символів |
+| `PUT /items/{id}/photo` | тіло | байти файлу | так | ті самі типи і ліміт, що й у `photo` |
+| `POST /search` | `id` | text (ціле число) | так | |
+| | `includePhoto` | text | ні | є поле (будь-яке значення, браузер шле `on`) — додати `photoUrl` |
+
+Поля `id`, `photoUrl`, `createdAt`, `updatedAt` клієнт змінити не може:
+у `PATCH` вони дають 400.
+
+### Коди помилок
+
+Усі помилки мають однакове тіло: `{ "error": "КОД", "message": "пояснення" }`.
+
+| Код стану | `error` | Коли |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | немає назви, `id` не додатне ціле, некоректний JSON, порожній `PATCH`, невідоме чи серверне поле, порожнє тіло `PUT` |
+| 400 | `INVALID_PHOTO` | файл не є зображенням JPEG / PNG / GIF / WebP |
+| 404 | `ITEM_NOT_FOUND` | речі з таким `id` немає |
+| 404 | `PHOTO_NOT_FOUND` | у речі ще немає фото |
+| 404 | `NOT_FOUND` | шляху не існує |
+| 405 | `METHOD_NOT_ALLOWED` | шлях існує, метод ні; заголовок `Allow` перелічує дозволені методи |
+| 413 | `PAYLOAD_TOO_LARGE` | файл більший за 5 МБ |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | тіло не в тому форматі (неправильний `Content-Type`) |
+| 500 | `INTERNAL_ERROR` | непередбачена помилка сервера |
