@@ -3,9 +3,9 @@ const express = require('express');
 const multer = require('multer');
 const { db } = require('./db');
 const { itemPage } = require('./html');
-const { validateNewItem } = require('./validate');
+const { parseId, validateNewItem } = require('./validate');
 const { MAX_PHOTO_SIZE, detectImage, savePhoto, removePhoto } = require('./photos');
-const { invalidPhoto, unsupportedType, methodNotAllowed } = require('./errors');
+const { invalidPhoto, itemNotFound, unsupportedType, methodNotAllowed } = require('./errors');
 
 const router = express.Router();
 
@@ -27,6 +27,13 @@ function toJson(row, req) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+// Параметри передаються окремо від тексту запиту ($1), тому SQL-ін'єкція неможлива
+async function findItem(id) {
+  const row = await db.oneOrNone('SELECT * FROM items WHERE id = $1', [id]);
+  if (!row) throw itemNotFound(id);
+  return row;
 }
 
 // Перевірка формату тіла запиту за заголовком Content-Type
@@ -68,8 +75,25 @@ async function createItem(req, res) {
   });
 }
 
-router.route('/')
-  .post(requireType('multipart/form-data', 'multipart/form-data'), upload.single('photo'), createItem)
-  .all(methodNotAllowed('POST'));
+// GET /items — перелік усіх речей
+async function listItems(req, res) {
+  const rows = await db.any('SELECT * FROM items ORDER BY id');
+  res.json(rows.map((row) => toJson(row, req)));
+}
 
-module.exports = { router, toJson };
+// GET /items/{id} — одна річ
+async function getItem(req, res) {
+  const row = await findItem(parseId(req.params.id));
+  res.json(toJson(row, req));
+}
+
+router.route('/')
+  .get(listItems)
+  .post(requireType('multipart/form-data', 'multipart/form-data'), upload.single('photo'), createItem)
+  .all(methodNotAllowed('GET', 'HEAD', 'POST'));
+
+router.route('/:id')
+  .get(getItem)
+  .all(methodNotAllowed('GET', 'HEAD'));
+
+module.exports = { router, findItem, toJson };
