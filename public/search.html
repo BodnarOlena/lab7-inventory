@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <title>Пошук речі</title>
+</head>
+<body>
+  <h1>Пошук речі</h1>
+
+  <!-- Без enctype браузер надсилає application/x-www-form-urlencoded: id=5&includePhoto=on -->
+  <form method="post" action="/search">
+    <p>
+      <label for="id">Ідентифікатор:</label><br>
+      <input type="number" id="id" name="id" min="1" required>
+    </p>
+    <p>
+      <input type="checkbox" id="includePhoto" name="includePhoto">
+      <label for="includePhoto">Додати посилання на фото</label>
+    </p>
+    <button type="submit">Знайти</button>
+  </form>
+
+  <p><a href="/register">Зареєструвати річ</a></p>
+</body>
+</html>
