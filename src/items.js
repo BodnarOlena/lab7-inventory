@@ -5,7 +5,9 @@ const { db } = require('./db');
 const { itemPage } = require('./html');
 const { parseId, validateNewItem, validatePatch } = require('./validate');
 const { MAX_PHOTO_SIZE, detectImage, savePhoto, removePhoto } = require('./photos');
-const { invalidPhoto, itemNotFound, unsupportedType, methodNotAllowed } = require('./errors');
+const {
+  invalidPhoto, itemNotFound, photoNotFound, unsupportedType, methodNotAllowed,
+} = require('./errors');
 
 const router = express.Router();
 
@@ -114,6 +116,23 @@ async function deleteItem(req, res) {
   res.status(204).end();
 }
 
+// GET /items/{id}/photo — саме зображення, щоб браузер його показав
+async function getPhoto(req, res) {
+  const id = parseId(req.params.id);
+  const row = await findItem(id);
+  if (!row.photo_file) throw photoNotFound(id);
+
+  res.type(row.photo_type);                    // Content-Type: image/jpeg тощо
+  res.set('Content-Disposition', 'inline');    // показати, а не завантажувати
+  res.set('X-Content-Type-Options', 'nosniff');
+  await new Promise((resolve, reject) => {
+    res.sendFile(row.photo_file, { root: req.app.locals.photosDir }, (err) => {
+      if (!err) return resolve();
+      reject(err.code === 'ENOENT' ? photoNotFound(id) : err);
+    });
+  });
+}
+
 router.route('/')
   .get(listItems)
   .post(requireType('multipart/form-data', 'multipart/form-data'), upload.single('photo'), createItem)
@@ -124,5 +143,9 @@ router.route('/:id')
   .patch(requireType('application/json', 'application/json'), updateItem)
   .delete(deleteItem)
   .all(methodNotAllowed('GET', 'HEAD', 'PATCH', 'DELETE'));
+
+router.route('/:id/photo')
+  .get(getPhoto)
+  .all(methodNotAllowed('GET', 'HEAD'));
 
 module.exports = { router, findItem, toJson };
