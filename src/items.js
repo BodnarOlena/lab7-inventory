@@ -105,6 +105,15 @@ async function updateItem(req, res) {
   res.json(toJson(row, req));
 }
 
+// DELETE /items/{id} — видалити річ разом з файлом фото
+async function deleteItem(req, res) {
+  const id = parseId(req.params.id);
+  const row = await db.oneOrNone('DELETE FROM items WHERE id = $1 RETURNING photo_file', [id]);
+  if (!row) throw itemNotFound(id);
+  await removePhoto(req.app.locals.photosDir, row.photo_file);
+  res.status(204).end();
+}
+
 router.route('/')
   .get(listItems)
   .post(requireType('multipart/form-data', 'multipart/form-data'), upload.single('photo'), createItem)
@@ -113,6 +122,7 @@ router.route('/')
 router.route('/:id')
   .get(getItem)
   .patch(requireType('application/json', 'application/json'), updateItem)
-  .all(methodNotAllowed('GET', 'HEAD', 'PATCH'));
+  .delete(deleteItem)
+  .all(methodNotAllowed('GET', 'HEAD', 'PATCH', 'DELETE'));
 
 module.exports = { router, findItem, toJson };
