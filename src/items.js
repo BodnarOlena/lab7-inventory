@@ -6,7 +6,7 @@ const { itemPage } = require('./html');
 const { parseId, validateNewItem, validatePatch } = require('./validate');
 const { MAX_PHOTO_SIZE, detectImage, savePhoto, removePhoto } = require('./photos');
 const {
-  invalidPhoto, itemNotFound, photoNotFound, unsupportedType, methodNotAllowed,
+  badRequest, invalidPhoto, itemNotFound, photoNotFound, unsupportedType, methodNotAllowed,
 } = require('./errors');
 
 const router = express.Router();
@@ -17,6 +17,9 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_PHOTO_SIZE, files: 1 },
 });
+
+// Для заміни фото тіло запиту — самі байти зображення (Content-Type: image/...)
+const rawImage = express.raw({ type: 'image/*', limit: MAX_PHOTO_SIZE });
 
 // Рядок таблиці -> JSON для клієнта. Посилання на фото будуємо з адреси запиту.
 function toJson(row, req) {
@@ -133,6 +136,40 @@ async function getPhoto(req, res) {
   });
 }
 
+// PUT /items/{id}/photo — завантажити або замінити фото (тіло — байти зображення)
+async function putPhoto(req, res) {
+  const id = parseId(req.params.id);
+  const old = await findItem(id);
+  // req.is() повертає null, коли тіла немає, і false, коли тип не той
+  const isImage = req.is('image/*');
+  if (isImage === null) throw badRequest('Тіло запиту порожнє: надішліть файл зображення');
+  if (!isImage) throw unsupportedType('image/jpeg, image/png, image/gif або image/webp');
+
+  const image = detectImage(req.body);
+  if (!image) throw invalidPhoto();
+
+  const dir = req.app.locals.photosDir;
+  const fileName = await savePhoto(dir, req.body, image);
+  const row = await db.oneOrNone(
+    `UPDATE items SET photo_file = $2, photo_type = $3, updated_at = now()
+     WHERE id = $1 RETURNING *`,
+    [id, fileName, image.type],
+  );
+  if (!row) {                       // річ видалили, поки ми записували файл
+    await removePhoto(dir, fileName);
+    throw itemNotFound(id);
+  }
+  await removePhoto(dir, old.photo_file); // старе фото більше не потрібне
+
+  // 201 — фото з'явилося вперше, 200 — замінили наявне
+  if (old.photo_file) {
+    res.status(200);
+  } else {
+    res.status(201).location(`/items/${id}/photo`);
+  }
+  res.json(toJson(row, req));
+}
+
 router.route('/')
   .get(listItems)
   .post(requireType('multipart/form-data', 'multipart/form-data'), upload.single('photo'), createItem)
@@ -146,6 +183,7 @@ router.route('/:id')
 
 router.route('/:id/photo')
   .get(getPhoto)
-  .all(methodNotAllowed('GET', 'HEAD'));
+  .put(rawImage, putPhoto)
+  .all(methodNotAllowed('GET', 'HEAD', 'PUT'));
 
 module.exports = { router, findItem, toJson };
