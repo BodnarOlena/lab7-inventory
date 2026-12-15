@@ -13,4 +13,5 @@ test-files/big.jpg
 # логи та службові файли
 npm-debug.log*
 .DS_Store
-Thumbs.db
+Thumbs.dbpostman/
+.postman/
