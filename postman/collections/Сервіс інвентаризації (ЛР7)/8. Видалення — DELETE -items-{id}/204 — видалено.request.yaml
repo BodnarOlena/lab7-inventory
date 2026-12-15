@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/items/{{noPhotoId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Код стану 204", () => pm.response.to.have.status(204));
+      pm.test("Тіла немає", () => pm.expect(pm.response.text()).to.eql(""));
+    language: text/javascript
+order: 1000

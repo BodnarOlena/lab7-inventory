@@ -1,0 +1,11 @@
+$kind: http-request
+name: 405 — непідтримуваний метод DELETE /search
+url: "{{baseUrl}}/search"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Код стану 405", () => pm.response.to.have.status(405));
+      pm.test("Є заголовок Allow", () => pm.response.to.have.header("Allow"));
+    language: text/javascript
+order: 6000

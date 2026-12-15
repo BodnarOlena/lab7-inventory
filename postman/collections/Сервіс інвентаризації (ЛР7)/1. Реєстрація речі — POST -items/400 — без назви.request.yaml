@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{baseUrl}}/items"
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: description
+      value: Річ без назви
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Код стану 400", () => pm.response.to.have.status(400));
+      pm.test("Помилка у форматі {error, message}", () => { const b = pm.response.json(); pm.expect(b).to.have.keys("error", "message"); });
+    language: text/javascript
+order: 3000

@@ -1,0 +1,11 @@
+# Use this workspace to collaborate
+workspace:
+  id: f1fee9c3-89ce-4149-85d2-78c129d26120
+
+localResources:
+  specs:
+    - ../openapi.yaml
+
+cloudResources:
+  collections:
+    ../postman/collections/Сервіс інвентаризації (ЛР7): bc6f7719-cfdd-4d20-82cf-ab5dec059ac8

@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{baseUrl}}/search"
+method: POST
+headers:
+  Content-Type: application/x-www-form-urlencoded
+body:
+  type: urlencoded
+  content:
+    id: "999999"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Код стану 404", () => pm.response.to.have.status(404));
+      pm.test("Помилка у форматі {error, message}", () => { const b = pm.response.json(); pm.expect(b).to.have.keys("error", "message"); });
+    language: text/javascript
+order: 4000

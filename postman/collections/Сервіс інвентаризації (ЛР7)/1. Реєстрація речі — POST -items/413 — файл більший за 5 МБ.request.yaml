@@ -1,0 +1,21 @@
+$kind: http-request
+description: Файл test-files/big.jpg створюється командою з README (його немає в репозиторії).
+url: "{{baseUrl}}/items"
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: name
+      value: Великий файл
+    - type: file
+      key: photo
+      src:
+        - test-files/big.jpg
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Код стану 413", () => pm.response.to.have.status(413));
+      pm.test("Помилка у форматі {error, message}", () => { const b = pm.response.json(); pm.expect(b).to.have.keys("error", "message"); });
+    language: text/javascript
+order: 5000

@@ -1,0 +1,26 @@
+$kind: http-request
+url: "{{baseUrl}}/items"
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: name
+      value: Ноутбук Lenovo ThinkPad
+    - type: text
+      key: description
+      value: Кабінет 305
+    - type: file
+      key: photo
+      src:
+        - test-files/laptop.jpg
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Код стану 201", () => pm.response.to.have.status(201));
+      pm.test("Є заголовок Location", () => pm.response.to.have.header("Location"));
+      const item = pm.response.json();
+      pm.test("photoUrl — посилання на фото", () => pm.expect(item.photoUrl).to.include("/items/" + item.id + "/photo"));
+      pm.collectionVariables.set("itemId", item.id);
+    language: text/javascript
+order: 1000

@@ -1,0 +1,6 @@
+$kind: collection
+description: "Кожна операція з таблиці API: успішні та всі помилкові сценарії. Запускайте папки по черзі (Run collection). Адреса сервера — змінна колекції baseUrl."
+variables:
+  baseUrl: http://localhost:3000
+  itemId: "1"
+  noPhotoId: "2"

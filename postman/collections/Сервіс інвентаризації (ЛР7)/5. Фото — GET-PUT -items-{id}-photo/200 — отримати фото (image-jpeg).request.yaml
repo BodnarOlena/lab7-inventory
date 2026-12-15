@@ -1,0 +1,12 @@
+$kind: http-request
+name: 200 — отримати фото (image/jpeg)
+url: "{{baseUrl}}/items/{{itemId}}/photo"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Код стану 200", () => pm.response.to.have.status(200));
+      pm.test("Content-Type — зображення", () => pm.expect(pm.response.headers.get("Content-Type")).to.match(/^image\//));
+      pm.test("Content-Disposition: inline", () => pm.expect(pm.response.headers.get("Content-Disposition")).to.eql("inline"));
+    language: text/javascript
+order: 1000

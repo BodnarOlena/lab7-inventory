@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/items/{{itemId}}/photo"
+method: PUT
+headers:
+  Content-Type: image/png
+body:
+  type: file
+  content: {}
+scripts:
+  - type: afterResponse
+    code: pm.test("Код стану 200", () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 6000

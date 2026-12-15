@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/items"
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: name
+      value: Проєктор Epson
+    - type: text
+      key: description
+      value: Аудиторія 301
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Код стану 201", () => pm.response.to.have.status(201));
+      const item = pm.response.json();
+      pm.test("photoUrl = null", () => pm.expect(item.photoUrl).to.be.null);
+      pm.collectionVariables.set("noPhotoId", item.id);
+    language: text/javascript
+order: 2000

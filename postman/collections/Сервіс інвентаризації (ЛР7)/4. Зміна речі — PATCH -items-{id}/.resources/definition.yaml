@@ -1,0 +1,3 @@
+$kind: collection
+name: 4. Зміна речі — PATCH /items/{id}
+order: 4000

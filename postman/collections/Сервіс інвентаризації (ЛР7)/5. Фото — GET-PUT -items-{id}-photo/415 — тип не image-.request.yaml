@@ -1,0 +1,16 @@
+$kind: http-request
+name: 415 — тип не image/*
+url: "{{baseUrl}}/items/{{itemId}}/photo"
+method: PUT
+headers:
+  Content-Type: text/plain
+body:
+  type: file
+  content: {}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Код стану 415", () => pm.response.to.have.status(415));
+      pm.test("Помилка у форматі {error, message}", () => { const b = pm.response.json(); pm.expect(b).to.have.keys("error", "message"); });
+    language: text/javascript
+order: 11000
